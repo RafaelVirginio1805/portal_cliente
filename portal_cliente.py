@@ -681,7 +681,6 @@ with col_main:
     # ==========================================================================
     if pagina == "Mapa & Projetos":
         municipios_disponiveis = sorted(df_postes["municipio"].unique().tolist())
-        anos_disponiveis = sorted(df_postes["ano"].unique().tolist(), reverse=True)
 
         col_f1, col_f2, col_f3, col_f4 = st.columns([3.2, 1.5, 2.3, 1.3], vertical_alignment="bottom")
 
@@ -697,19 +696,21 @@ with col_main:
                 placeholder="Selecione um ou mais municípios...",
             )
 
+        # Filtro em cascata: só exibe os anos que existem nos municípios selecionados
+        df_mun = df_postes[df_postes["municipio"].isin(municipios_sel)]
+        anos_disponiveis = sorted(df_mun["ano"].unique().tolist(), reverse=True)
+
         with col_f2:
             anos_sel = st.multiselect(
                 "Ano do Projeto",
                 options=anos_disponiveis,
                 default=[],
-                placeholder="Todos os anos",
+                placeholder="Todos os anos" if municipios_sel else "Selecione um município",
+                disabled=not bool(municipios_sel),
             )
 
         anos_ativos = anos_sel if anos_sel else anos_disponiveis
-
-        df_temp = df_postes[
-            (df_postes["municipio"].isin(municipios_sel)) & (df_postes["ano"].isin(anos_ativos))
-        ]
+        df_temp = df_mun[df_mun["ano"].isin(anos_ativos)]
         projetos_disponiveis = sorted(df_temp["projeto"].unique().tolist())
 
         with col_f3:
@@ -717,7 +718,8 @@ with col_main:
                 "Projeto Específico (opcional)",
                 options=projetos_disponiveis,
                 default=[],
-                placeholder="Todos os projetos do filtro",
+                placeholder="Todos os projetos do filtro" if municipios_sel else "Selecione um município",
+                disabled=not bool(municipios_sel),
             )
 
         df_filtrado = df_temp.copy()
@@ -732,6 +734,7 @@ with col_main:
         total_filtrado = len(df_filtrado)
         notas_unicas = df_filtrado["nota"].dropna().unique().tolist()
         qtd_projetos = df_filtrado["projeto"].nunique()
+        anos_texto = ", ".join(map(str, sorted(anos_ativos))) if anos_ativos else "—"
 
         if len(notas_unicas) == 0:
             nota_display = "—"
@@ -779,7 +782,7 @@ with col_main:
                     <div class="kpi-accent-purple"></div>
                     <div class="kpi-label">Projetos Selecionados</div>
                     <div class="kpi-value">{qtd_projetos}</div>
-                    <div class="kpi-sub">Anos: {", ".join(map(str, sorted(anos_ativos)))}</div>
+                    <div class="kpi-sub">Anos: {anos_texto}</div>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -926,17 +929,18 @@ with col_main:
                     default=[],
                     placeholder="Mostrando todos os municípios...",
                 )
+
+            df_docs_mun = df_docs[df_docs["municipio"].isin(mun_doc)] if mun_doc else df_docs
+
             with c2:
                 ano_doc = st.multiselect(
                     "Filtrar por ano",
-                    options=sorted(df_docs["ano"].dropna().unique().tolist(), reverse=True),
+                    options=sorted(df_docs_mun["ano"].dropna().unique().tolist(), reverse=True),
                     default=[],
                     placeholder="Todos os anos",
                 )
 
-            df_docs_view = df_docs.sort_values(by=["ano", "municipio"], ascending=[False, True]).copy()
-            if mun_doc:
-                df_docs_view = df_docs_view[df_docs_view["municipio"].isin(mun_doc)]
+            df_docs_view = df_docs_mun.sort_values(by=["ano", "municipio"], ascending=[False, True]).copy()
             if ano_doc:
                 df_docs_view = df_docs_view[df_docs_view["ano"].isin(ano_doc)]
 
